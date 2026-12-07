@@ -1,863 +1,150 @@
-package org.nemours.gaitlab.controller;
-import org.nemours.gaitlab.model.Age;
-import org.nemours.gaitlab.model.BodyLocation;
-import org.nemours.gaitlab.model.Condition;
-import org.nemours.gaitlab.model.HistoryCondition;
-import org.nemours.gaitlab.model.Surgery;
-import org.nemours.gaitlab.model.SeizureMedication;
-import org.nemours.gaitlab.repository.AgeRepository;
-import org.nemours.gaitlab.repository.BodyLocationRepository;
-import org.nemours.gaitlab.repository.ConditionRepository;
-import org.nemours.gaitlab.repository.FrequencyRepository;
-import org.nemours.gaitlab.repository.HistoryConditionRepository;
-import org.nemours.gaitlab.repository.SeizureMedicationRepository;
-import org.nemours.gaitlab.repository.SurgeryRepository;
-import org.nemours.gaitlab.repository.UeHistoryQuestionnaireRepository;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
-@RestController
-@RequestMapping("/api/reference")
-public class ReferenceController {
-    private final SurgeryRepository surgeryRepository;
-    private final BodyLocationRepository bodyLocationRepository;
-    private final AgeRepository ageRepository;
-    private final ConditionRepository conditionRepository;
-    private final FrequencyRepository frequencyRepository;
-    private final HistoryConditionRepository historyConditionRepository;
-    private final SeizureMedicationRepository seizureMedicationRepository;
-    private final UeHistoryQuestionnaireRepository ueHistoryQuestionnaireRepository;
-
-    public ReferenceController(SurgeryRepository surgeryRepository, BodyLocationRepository bodyLocationRepository, AgeRepository ageRepository, ConditionRepository conditionRepository, FrequencyRepository frequencyRepository, HistoryConditionRepository historyConditionRepository, SeizureMedicationRepository seizureMedicationRepository, UeHistoryQuestionnaireRepository ueHistoryQuestionnaireRepository) {
-        this.surgeryRepository = surgeryRepository;
-        this.bodyLocationRepository = bodyLocationRepository;
-        this.ageRepository = ageRepository;
-        this.conditionRepository = conditionRepository;
-        this.frequencyRepository = frequencyRepository;
-        this.historyConditionRepository = historyConditionRepository;
-        this.seizureMedicationRepository = seizureMedicationRepository;
-        this.ueHistoryQuestionnaireRepository = ueHistoryQuestionnaireRepository;
-    }
-
-    public record SideOption(String value, String label) {}
-
-    @GetMapping("/surgeries")
-    public List<Surgery> getSurgeries() {
-        return surgeryRepository.findAllByOrderByNameAsc();
-    }
-
-    @GetMapping("surgery-sides")
-    public List<SideOption> getSurgerySides() {
-        return List.of(
-            new SideOption("L", "Left"),
-            new SideOption("R", "Right"),
-            new SideOption("Both", "Both"),
-            new SideOption("NA", "N/A")
-        );
-    }
-
-    @GetMapping("/body-locations")
-    public Object getBodyLocations(@RequestParam(required = false) String language) {
-        if (language == null) {
-            return bodyLocationRepository.findAllByOrderByLocationAsc().stream().map(BodyLocation::getLocation).toList();
-        }
-        return bodyLocationRepository.findAllWithSpanish().stream().map(row -> localized((String) row[0], (String) row[1], language)).toList();
-    }
-
-    @GetMapping("/botox-sides")
-    public List<SideOption> getBotoxSides() {
-        return List.of(
-            new SideOption("L", "Left"),
-            new SideOption("R", "Right"),
-            new SideOption("Both", "Both")
-        );
-    }
-
-    @GetMapping("/history-conditions")
-    public Object getHistoryConditions(@RequestParam(required = false) String language) {
-        if (language == null) {
-            return historyConditionRepository.findAllByOrderByConditionAsc();
-        }
-        return historyConditionRepository.findAllWithSpanish().stream().map(row -> Map.of("code", (String) row[0], "name", labelOf((String) row[1], (String) row[2], language))).toList();
-    }
-
-    @GetMapping("/ages")
-    public Object getAges(@RequestParam(required = false) String language) {
-        if (language == null) {
-            return ageRepository.findAllByOrderByChronAsc().stream().map(Age::getAge).toList();
-        }
-        return ageRepository.findAllWithSpanish().stream().map(row -> localized((String) row[0], (String) row[1], language)).toList();
-    }
-
-    @GetMapping("/conditions")
-    public Object getConditions(@RequestParam(required = false) String language) {
-        if (language == null) {
-            return conditionRepository.findAllByOrderByConditionAsc();
-        }
-        return conditionRepository.findAllWithSpanish().stream().map(row -> Map.of("code", (String) row[0], "name", labelOf((String) row[1], (String) row[2], language))).toList();
-    }
+# Gait Laboratory Application Modernization
+## Comparison Dates – Findings, Proposed Changes and Clinical Feedback
 
-    @GetMapping("/frequencies")
-    public List<Map<String, Object>> getFrequencies(@RequestParam(required = false) String language) {
-        return frequencyRepository.findAllOrderByCodeDesc().stream().map(row -> {
-            Map<String, Object> result = new LinkedHashMap<>();
-            result.put("value", String.valueOf(row.get("code")));
-            result.put("label", labelOf((String) row.get("freq"), (String) row.get("il8n_sp"), language));
-            return result;
-        })
-        .toList();
-    }
+**Prepared by:** Babji Kilaru
 
-    @GetMapping("/seizure-meds")
-    public Object getSeizureMedications(@RequestParam(required = false) String language) {
-        List<SeizureMedication> medications = seizureMedicationRepository.findAllByOrderByMedAsc().stream().filter(medication -> medication.getMed() != null && !medication.getMed().isBlank()).toList();
-        if (language == null) {
-            return medications.stream().map(SeizureMedication::getMed).toList();
-        }
-        return medications.stream().map(medication -> Map.of("value", medication.getMed(), "label", medication.getMed())).toList();
-    }
+### 1. Overview
 
-    @GetMapping("/ue-history-questions")
-    public Map<String, Object> getUeHistoryQuestions() {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("handlesObjects", ueHistoryQuestionnaireRepository.findQuestionBundle(54));
-        result.put("dresses", ueHistoryQuestionnaireRepository.findQuestionBundle(55));
-        result.put("bathes", ueHistoryQuestionnaireRepository.findQuestionBundle(56));
-        result.put("toilets", ueHistoryQuestionnaireRepository.findQuestionBundle(57));
-        result.put("armHandConcerns", ueHistoryQuestionnaireRepository.findQuestionBundle(58));
-        return result;
-    }
+As part of the development of the new Gait Laboratory application, I reviewed the existing **Set Comparison Dates** functionality to understand how historical visits and testing conditions are selected, how these selections influence clinical reports, and how this functionality can be improved in the new application.
 
-    private String labelOf(String english, String spanish, String language) {
-        if ("sp".equalsIgnoreCase(language) && spanish != null && !spanish.isBlank()) {
-            return spanish;
-        }
-        return english;
-    }
+The purpose of this document is to share my understanding of the existing functionality, clarify certain observations, and gather feedback from the clinical team before implementing the comparison and reporting features.
 
-    private Map<String, Object> localized(String value, String spanish, String language) {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("value", value);
-        result.put("label", labelOf(value, spanish, language));
-        return result;
-    }
-}
+### 2. Understanding the Existing Functionality
 
+The Set Comparison Dates page displays the current visit alongside the patient's previous attended visits. It provides 18 comparison options, which remain the same regardless of whether the current visit is Gait, Running, Upper Extremity or Movement Disorder.
 
+My understanding of the existing functionality is as follows:
 
+- **Any:** Establishes the general comparison dates used when no specific comparison has been selected for an assessment.
+- **Individual test selections:** Allow different historical dates to be selected for individual assessments instead of using the general comparison dates.
+- **Condition selections:** Allow comparisons between specific testing conditions within the same visit or across different visits, such as barefoot, footwear or assistive device conditions.
+- **Gray boxes:** Indicate that some data is available for the corresponding assessment or testing condition.
 
+By default, the application selects up to two of the most recent eligible previous visits when no comparison settings have been established.
 
+An important observation is that leaving an individual assessment unchecked does not necessarily mean that historical data will be excluded. The assessment may still use the dates selected under **Any**.
 
+### 3. Comparison Options and Their Impact on Reports
 
+The following table lists the comparison options in the same order as they appear in the existing application and describes their identified impact on clinical reports.
 
+| Comparison Option | Identified Report Impact |
+|---|---|
+| Any | General comparison dates, CPCHILD, hip scores and assessments without individual selections. |
+| Gait_PTExam | Compendium, Interpretation and PT Evaluation reports, including PROM, motor control, tone, pain and functional assessments. |
+| Running_ PTExam | Running Compendium and PT Evaluation comparison reports. |
+| UpperExtremity_Physical Exam | Compendium, Interpretation and PT Evaluation reports, including PROM, tone and SHUEE. |
+| Gait_Kinematics | Temporal/Spatial and Kinematics sections of the Interpretation Report. |
+| UpperExtremity_Kinematics | Upper Extremity Kinematics section of the Interpretation Report. |
+| Running_Kinematics | Separate option exists, but the running report appears to use Gait_Kinematics selections. |
+| Gait_MultisegmentFoot Kinematics | Foot Model section of the Interpretation Report. |
+| Gait_Kinetics | Kinetics section of the Interpretation Report. |
+| Running_Kinetics | Separate option exists, but the running report appears to use Gait_Kinetics selections. |
+| Gait_FootPressure | Pedobarograph section of the Interpretation Report. |
+| Gait_Metabolic_Walking Only | Separate selection exists; no independent report comparison was identified. |
+| Gait_Metabolic_Exercise | Separate selection exists; no independent report comparison was identified. |
+| Gait_Metabolic_Walking and Exercise | Metabolic Assessment section of the Interpretation Report. |
+| PODSI_parent reported | Parent-reported questionnaire score comparisons in the Compendium and Interpretation reports. |
+| PODSI _adolescent reported | Adolescent-reported questionnaire score comparisons in the Compendium and Interpretation reports. |
+| Gait_Pictures | Historical photograph comparisons in the Compendium Report. |
+| Gait_StepWatch | Separate selection exists, but its direct impact on historical report comparisons could not be identified. |
 
+The comparison selections determine which historical clinical data is presented in the reports. They do not modify the original examination findings or patient records.
 
-package org.nemours.gaitlab.repository;
+Additionally, changing comparison dates does not appear to automatically regenerate the existing graphical images in the Compendium Report. Previously generated and finalized PDFs also remain unchanged.
 
-import org.nemours.gaitlab.model.Age;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
+### 4. Observations and Clarifications Required
 
-import java.util.List;
+During my review, I identified several areas where I would appreciate clarification from the clinical team.
 
-public interface AgeRepository extends JpaRepository<Age, String> {
-    List<Age> findAllByOrderByChronAsc();
+**Display of Comparison Options**
 
-    @Query(value = "SELECT age, age FROM public.ages2 ORDER BY chron", nativeQuery = true)
-    List<Object[]> findAllWithSpanish();
-}
+The existing application displays all 18 options regardless of the selected visit type or whether data is available.
 
+- Is it necessary to display all 18 options for every visit?
+- Would displaying only relevant assessments based on the visit type and available data be more useful?
+- Is there a clinical need to compare assessments across different visit types?
 
+**Running Kinematics and Kinetics**
 
+Although Running_Kinematics and Running_Kinetics have separate comparison options, the existing running Interpretation Report appears to use the corresponding Gait comparison selections.
 
+Should running assessments have independent comparison selections?
 
+**Metabolic Assessment**
 
+The existing application provides three separate metabolic comparison options. However, the Metabolic Assessment report appears to use only the Gait_Metabolic_Walking and Exercise selection.
 
+Should all three metabolic assessments have independent comparison functionality?
 
+**StepWatch**
 
+Although Gait_StepWatch is available as a comparison option, I could not identify where its selected historical dates are directly used in the standard reports.
 
+Is this comparison option currently used, and should it be retained in the new application?
 
-package org.nemours.gaitlab.repository;
+**Movement Disorder, CPCHILD and Hip Scores**
 
-import org.nemours.gaitlab.model.BodyLocation;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
+These assessments do not have separate comparison options on the existing page and generally rely on other comparison selections.
 
-import java.util.List;
+Would independent comparison dates for these assessments be clinically useful?
 
-public interface BodyLocationRepository extends JpaRepository<BodyLocation, String> {
-    List<BodyLocation> findAllByOrderByLocationAsc();
+### 5. Proposed Functionality in the New Application
 
-    @Query(value = "SELECT location, il8n_sp FROM public.body_loc ORDER BY location", nativeQuery = true)
-    List<Object[]> findAllWithSpanish();
-}
+The new application currently includes a Comparison Dates section on the Visit Home page, along with options for accessing the Compendium Report and Interpretation Report. The Physical Examination – PT Evaluation page also includes an option to view a printable comparison report.
 
+My proposal is to retain the existing comparison capabilities while improving their presentation and accessibility.
 
+| Existing Application | Proposed New Application |
+|---|---|
+| All 18 comparison options are always displayed. | Display all or only relevant assessments, depending on clinical feedback. |
+| Only visit dates are displayed. | Display both visit date and visit type to distinguish visits occurring on the same day. |
+| Gray boxes indicate available data. | Provide clearer visual indicators of data availability. |
+| Testing condition descriptions appear when hovering over checkboxes. | Make testing condition descriptions more easily accessible. |
+| General comparison dates inherited by individual assessments are not clearly indicated. | Clearly display whether an assessment uses general or individual comparison dates. |
+| Additional selections beyond the supported limit may not be retained. | Clearly indicate and enforce the permitted number of comparisons. |
+| Comparison dates are managed through a separate page. | Retain the dedicated page and optionally allow comparisons directly within report previews. |
 
+### 6. Proposed Comparison Date Filters Within Reports
 
+In addition to the dedicated Set Comparison Dates page, I would like to understand whether the following functionality would be useful.
 
+**Interpretation Draft PDF**
 
+Provide comparison date selectors above the Interpretation Draft PDF preview, allowing users to change historical comparison dates and view the updated report without navigating back to Visit Home.
 
+The current visit would remain unchanged, while users could select different previous visits for comparison.
 
-package org.nemours.gaitlab.repository;
+Questions:
 
-import org.nemours.gaitlab.model.Condition;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
+- Would having comparison date filters directly within the Interpretation Draft PDF preview be useful?
+- Should users be able to select only general comparison dates, or also change individual assessment dates and testing conditions?
 
-import java.util.List;
+**Physical Examination – PT Evaluation Report**
 
-public interface ConditionRepository extends JpaRepository<Condition, String> {
-    List<Condition> findAllByOrderByConditionAsc();
+Provide comparison date selectors within the printable PT Evaluation Report preview, allowing physical therapists to select previous examinations and review historical findings without leaving the report.
 
-    @Query(value = "SELECT code, condition, il8n_sp FROM public.conditions ORDER BY condition", nativeQuery = true)
-    List<Object[]> findAllWithSpanish();
-}
+The available comparisons could be relevant to the type of physical examination being reviewed: Gait, Running, Upper Extremity or Movement Disorder.
 
+Questions:
 
+- Would physical therapists prefer to select comparison dates directly within the PT Evaluation Report?
+- Should the report initially use the saved comparison dates from Visit Home?
+- Should users be able to compare examinations from more than two previous visits?
 
+**Saving Comparison Changes**
 
+If users change comparison dates directly within either report, should those changes:
 
+- Apply temporarily to the report currently being viewed; or
+- Update the saved comparison settings used across the application?
 
+This distinction is important because users may want to review different historical findings without changing the established comparison settings for other clinical reports.
 
+### 7. Conclusion
 
+The objective is to preserve the clinically important functionality of the existing application while making historical comparisons easier to understand, select and review.
 
-package org.nemours.gaitlab.repository;
+Before implementing these features, I would appreciate feedback on how the existing comparison functionality is currently used, which comparison options are still necessary, and whether the proposed report-level date filters would improve the clinical workflow.
 
-import org.nemours.gaitlab.model.HistoryCondition;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-
-import java.util.List;
-
-public interface HistoryConditionRepository extends JpaRepository<HistoryCondition, String> {
-    List<HistoryCondition> findAllByOrderByConditionAsc();
-
-    @Query(value = "SELECT code, condition, il8n_sp FROM public.history_cond ORDER BY condition", nativeQuery = true)
-    List<Object[]> findAllWithSpanish();
-}
-
-
-
-
-
-
-
-
-
-package org.nemours.gaitlab.repository;
-
-import java.util.List;
-import java.time.LocalDate;
-
-import org.nemours.gaitlab.model.Visit;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
-
-@Repository
-public interface VisitRepository extends JpaRepository<Visit, Integer> {
-
-    @Query(value = """
-            SELECT v.id AS "id", v.visit_type_id AS "visitTypeId"
-            FROM public.visits v
-            WHERE v.id = :visitId AND v.pt_id = :patientId
-            """, nativeQuery = true)
-    java.util.Optional<InterpretationVisit> findInterpretationVisitByIdAndPatientId(
-            @Param("visitId") Integer visitId,
-            @Param("patientId") Integer patientId);
-
-    interface InterpretationVisit {
-        Integer getVisitTypeId();
-    }
-
-    List<Visit> findByPatientId(Integer patientId);
-
-    List<Visit> findByPatientIdOrderByDateDesc(Integer patientId);
-
-    @Query(value = """
-            SELECT v.id AS id, v.date::text AS "visitDate"
-            FROM public.visits v
-            WHERE v.pt_id = :patientId
-            ORDER BY v.date DESC, v.id DESC
-            """, nativeQuery = true)
-    List<VideoVisitDate> findVideoVisitDatesByPatientId(@Param("patientId") Integer patientId);
-
-    @Query(value = """
-            SELECT v.id AS id, v.date::text AS "visitDate"
-            FROM public.visits v
-            WHERE v.pt_id = :patientId AND v.id = :visitId
-            """, nativeQuery = true)
-    java.util.Optional<VideoVisitDate> findVideoVisitDateByIdAndPatientId(
-            @Param("visitId") Integer visitId,
-            @Param("patientId") Integer patientId);
-
-    List<Visit> findByPatientIdAndDateOrderByIdAsc(
-        Integer patientId,
-        LocalDate date
-    );
-
-    @Query(
-        value = """
-                SELECT COALESCE(MAX(id), 0) + 1
-                FROM public.visits
-                """,
-            nativeQuery = true
-    )
-    Integer getNextVisitId();
-
-    @Query(value = """
-            SELECT 
-	            v.id, 
-	            v.pt_id, 
-                v.date,
-                v.attendance,
-	            CASE WHEN vt.name IS NULL THEN v.visit_type ELSE vt.name END AS visit_type,
-	            tg.name AS visitSubType
-            FROM public.visits v
-            LEFT JOIN public.new_visit_type vt ON v.visit_type_id = vt.id
-            LEFT JOIN public.new_test_group tg ON v.test_group_id = tg.id
-            WHERE v.pt_id = :patientId
-            ORDER BY v.date DESC, v.id DESC;
-            """, nativeQuery = true)
-    List<Object[]> findVisitDisplayByPatientId( @Param("patientId") Integer patientId);
-
-    @Query(value = """
-            SELECT 
-                v.id AS visit_id,
-                p.id AS patient_id,
-                p.fname,
-                p.lname,
-                p.mrn,
-                CASE 
-                    WHEN vt.name IS NULL
-                    THEN v.visit_type
-                    ELSE vt.name
-                END AS visit_type,
-                tg.name AS visit_sub_type
-            FROM public.patients p
-            JOIN public.visits v
-                ON v.pt_id = p.id
-            LEFT JOIN public.new_visit_type vt
-                ON v.visit_type_id = vt.id
-            LEFT JOIN public.new_test_group tg
-                ON v.test_group_id = tg.id
-            WHERE v.date = :date
-                AND (v.attendance IS NULL
-                    OR v.attendance = ''
-                    OR v.attendance = 'Yes')
-            ORDER BY p.lname, p.fname, v.id
-            """,
-            nativeQuery = true
-        )
-    List<Object[]> findScheduledVisitsByDate(@Param("date") LocalDate date);
-
-    interface VideoVisitDate {
-        Integer getId();
-
-        String getVisitDate();
-    }
-
-    @Query(value = """
-            SELECT
-                dp.id AS "dataPtId",
-                v.date AS "visitDate",
-                v.icd9 AS "icd9",
-                p.dob AS "dob",
-                p.gender AS "gender",
-                p.gen_diag AS "genDiag",
-                v.height AS "heightCm",
-                v.weight AS "weightKg",
-                v.r_foot_length AS "rightFootLengthCm",
-                v.l_foot_length AS "leftFootLengthCm",
-                v.r_foot_width AS "rightFootWidthCm",
-                v.l_foot_width AS "leftFootWidthCm",
-                dp.amb_scale AS "ambScaleId",
-                amb.description AS "ambulationScale",
-                dp.gmfcs AS "gmfcsId",
-                dp.fms_5 AS "fms5Id",
-                fms5.label AS "fms5m",
-                fms5.description AS "fms5mDesc",
-                dp.fms_50 AS "fms50Id",
-                fms50.label AS "fms50m",
-                fms50.description AS "fms50mDesc",
-                dp.fms_500 AS "fms500Id",
-                fms500.label AS "fms500m",
-                fms500.description AS "fms500mDesc",
-                dp.comments AS "comments",
-                dp.pull_stand AS "pullStand",
-                dp.indep_stand_3 AS "indepStand3",
-                dp.indep_stand_20 AS "indepStand20",
-                dp.one_leg_hand_r AS "oneLegHandR",
-                dp.one_leg_hand_l AS "oneLegHandL",
-                dp.one_leg_r AS "oneLegR",
-                dp.one_leg_l AS "oneLegL",
-                dp.short_sit_stand AS "shortSitStand",
-                dp.high_knee_stand_r AS "highKneeStandR",
-                dp.high_knee_stand_l AS "highKneeStandL",
-                dp.lower_floor AS "lowerFloor",
-                dp.squats AS "squats",
-                dp.stand_pick_pen AS "standPickPen",
-                dp.gmfm_mod_a AS "gmfmModA",
-                dp.gmfm_mod_b AS "gmfmModB",
-                dp.gmfm_mod_c AS "gmfmModC",
-                dp.gmfm_mod_e AS "gmfmModE"
-            FROM public.visits v
-            JOIN public.data_pt dp ON dp.visit_id = v.id
-            JOIN public.patients p ON p.id = v.pt_id
-            LEFT JOIN public.amb_scale amb ON amb.id = dp.amb_scale
-            LEFT JOIN public.fms_list fms5 ON fms5.id = dp.fms_5
-            LEFT JOIN public.fms_list fms50 ON fms50.id = dp.fms_50
-            LEFT JOIN public.fms_list fms500 ON fms500.id = dp.fms_500
-            WHERE v.id = :visitId AND v.pt_id = :patientId
-            """, nativeQuery = true)
-    java.util.Optional<PtGeneralEvaluationRow> findPtGeneralEvaluationByVisitIdAndPatientId(
-            @Param("visitId") Integer visitId,
-            @Param("patientId") Integer patientId);
-
-    interface PtGeneralEvaluationRow {
-        Integer getDataPtId();
-
-        LocalDate getVisitDate();
-
-        Integer getIcd9();
-
-        LocalDate getDob();
-
-        String getGender();
-
-        Integer getGenDiag();
-
-        Float getHeightCm();
-
-        Float getWeightKg();
-
-        Float getRightFootLengthCm();
-
-        Float getLeftFootLengthCm();
-
-        Float getRightFootWidthCm();
-
-        Float getLeftFootWidthCm();
-
-        Integer getAmbScaleId();
-
-        String getAmbulationScale();
-
-        Integer getGmfcsId();
-
-        Integer getFms5Id();
-
-        String getFms5m();
-
-        String getFms5mDesc();
-
-        Integer getFms50Id();
-
-        String getFms50m();
-
-        String getFms50mDesc();
-
-        Integer getFms500Id();
-
-        String getFms500m();
-
-        String getFms500mDesc();
-
-        String getComments();
-
-        Integer getPullStand();
-
-        Integer getIndepStand3();
-
-        Integer getIndepStand20();
-
-        Integer getOneLegHandR();
-
-        Integer getOneLegHandL();
-
-        Integer getOneLegR();
-
-        Integer getOneLegL();
-
-        Integer getShortSitStand();
-
-        Integer getHighKneeStandR();
-
-        Integer getHighKneeStandL();
-
-        Integer getLowerFloor();
-
-        Integer getSquats();
-
-        Integer getStandPickPen();
-
-        Integer getGmfmModA();
-
-        Integer getGmfmModB();
-
-        Integer getGmfmModC();
-
-        Integer getGmfmModE();
-    }
-
-    @Query(value = "SELECT id AS \"id\", label AS \"label\", description AS \"description\" FROM public.gmfcs_list",
-            nativeQuery = true)
-    List<GmfcsListEntry> findAllGmfcsListEntries();
-
-    interface GmfcsListEntry {
-        Integer getId();
-
-        String getLabel();
-
-        String getDescription();
-    }
-
-    /** Movement-disorder counterpart of findPtGeneralEvaluationByVisitIdAndPatientId - pt.jsp's
-     * isMovementDisorder branch (mainTable=data_pt_movement_disorder), joined with macs_list/
-     * cfcs_list the same way pt.jsp's own rsPtAge query does. No GMFM-D task columns - that table
-     * has none; Other GMFM Modules and the GMFCS calculation are Gait-only. */
-    @Query(value = """
-            SELECT
-                dp.id AS "dataPtMdId",
-                v.date AS "visitDate",
-                v.icd9 AS "icd9",
-                p.dob AS "dob",
-                p.gender AS "gender",
-                p.gen_diag AS "genDiag",
-                v.height AS "heightCm",
-                v.weight AS "weightKg",
-                v.r_foot_length AS "rightFootLengthCm",
-                v.l_foot_length AS "leftFootLengthCm",
-                v.r_foot_width AS "rightFootWidthCm",
-                v.l_foot_width AS "leftFootWidthCm",
-                dp.amb_scale AS "ambScaleId",
-                amb.description AS "ambulationScale",
-                dp.gmfcs AS "gmfcsId",
-                gmfcs.label AS "gmfcsLabel",
-                gmfcs.description AS "gmfcsDesc",
-                dp.fms_5 AS "fms5Id",
-                fms5.label AS "fms5m",
-                fms5.description AS "fms5mDesc",
-                dp.fms_50 AS "fms50Id",
-                fms50.label AS "fms50m",
-                fms50.description AS "fms50mDesc",
-                dp.fms_500 AS "fms500Id",
-                fms500.label AS "fms500m",
-                fms500.description AS "fms500mDesc",
-                dp.macs AS "macsId",
-                macs.label AS "macsLabel",
-                macs.description AS "macsDesc",
-                dp.cfcs AS "cfcsId",
-                cfcs.label AS "cfcsLabel",
-                cfcs.description AS "cfcsDesc",
-                dp.comments AS "comments",
-                dp.orthoses AS "orthoses"
-            FROM public.visits v
-            JOIN public.data_pt_movement_disorder dp ON dp.visit_id = v.id
-            JOIN public.patients p ON p.id = v.pt_id
-            LEFT JOIN public.amb_scale amb ON amb.id = dp.amb_scale
-            LEFT JOIN public.gmfcs_list gmfcs ON gmfcs.id = dp.gmfcs
-            LEFT JOIN public.fms_list fms5 ON fms5.id = dp.fms_5
-            LEFT JOIN public.fms_list fms50 ON fms50.id = dp.fms_50
-            LEFT JOIN public.fms_list fms500 ON fms500.id = dp.fms_500
-            LEFT JOIN public.macs_list macs ON macs.id = dp.macs
-            LEFT JOIN public.cfcs_list cfcs ON cfcs.id = dp.cfcs
-            WHERE v.id = :visitId AND v.pt_id = :patientId
-            """, nativeQuery = true)
-    java.util.Optional<PtGeneralMdEvaluationRow> findPtGeneralMdEvaluationByVisitIdAndPatientId(
-            @Param("visitId") Integer visitId,
-            @Param("patientId") Integer patientId);
-
-    interface PtGeneralMdEvaluationRow {
-        Integer getDataPtMdId();
-
-        LocalDate getVisitDate();
-
-        Integer getIcd9();
-
-        LocalDate getDob();
-
-        String getGender();
-
-        Integer getGenDiag();
-
-        Float getHeightCm();
-
-        Float getWeightKg();
-
-        Float getRightFootLengthCm();
-
-        Float getLeftFootLengthCm();
-
-        Float getRightFootWidthCm();
-
-        Float getLeftFootWidthCm();
-
-        Integer getAmbScaleId();
-
-        String getAmbulationScale();
-
-        Integer getGmfcsId();
-
-        String getGmfcsLabel();
-
-        String getGmfcsDesc();
-
-        Integer getFms5Id();
-
-        String getFms5m();
-
-        String getFms5mDesc();
-
-        Integer getFms50Id();
-
-        String getFms50m();
-
-        String getFms50mDesc();
-
-        Integer getFms500Id();
-
-        String getFms500m();
-
-        String getFms500mDesc();
-
-        Integer getMacsId();
-
-        String getMacsLabel();
-
-        String getMacsDesc();
-
-        Integer getCfcsId();
-
-        String getCfcsLabel();
-
-        String getCfcsDesc();
-
-        String getComments();
-
-        /** pt-eval-orth.jsp's own MD-only "Comments" block - data_pt_movement_disorder.orthoses,
-         * nothing to do with the orthoses table/rows above it on the same page. */
-        String getOrthoses();
-    }
-
-    /** Patient/visit identity fields for the Comparison Report header - eval-report_combined_new
-     * .jsp's own pt_info/visit_info queries, the parts that aren't already covered by
-     * findPtGeneralEvaluationByVisitIdAndPatientId (name/MRN/therapist/interpreting doctor). */
-    @Query(value = """
-            SELECT
-                p.fname AS "firstName", p.lname AS "lastName", p.mrn AS "mrn",
-                p.dob AS "dob", p.gender AS "gender", v.date AS "visitDate",
-                therapist.fname AS "therapistFirstName", therapist.lname AS "therapistLastName",
-                interpreter.fname AS "interpretingDoctorFirstName",
-                interpreter.lname AS "interpretingDoctorLastName"
-            FROM public.visits v
-            JOIN public.patients p ON p.id = v.pt_id
-            LEFT JOIN public.users therapist ON therapist.id = v.visit_pt
-            LEFT JOIN public.users interpreter ON interpreter.id = v.interp_md
-            WHERE v.id = :visitId AND v.pt_id = :patientId
-            """, nativeQuery = true)
-    java.util.Optional<ComparisonHeaderRow> findComparisonHeaderByVisitIdAndPatientId(
-            @Param("visitId") Integer visitId,
-            @Param("patientId") Integer patientId);
-
-    interface ComparisonHeaderRow {
-        String getFirstName();
-
-        String getLastName();
-
-        String getMrn();
-
-        LocalDate getDob();
-
-        String getGender();
-
-        LocalDate getVisitDate();
-
-        String getTherapistFirstName();
-
-        String getTherapistLastName();
-
-        String getInterpretingDoctorFirstName();
-
-        String getInterpretingDoctorLastName();
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-package org.nemours.gaitlab.service;
-
-import java.util.ArrayList;
-import java.util.List;
-import org.nemours.gaitlab.repository.InterpretationRepository;
-import org.nemours.gaitlab.repository.InterpretationRepository.Measurements;
-import org.nemours.gaitlab.repository.VisitRepository;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
-
-@Service
-public class InterpretationService {
-    public enum VisitKind {
-        // 11 matches new_visit_type.id for "Movement Disorder" and legacy's own
-        // VisitType.MOVEMENT_DISORDER_ID - the id 9 used here before didn't exist as a
-        // new_visit_type row at all, so this case could never match (found during Phase 4 PT
-        // Evaluation live verification: visit_type_id=11 was mislabeled "Gait Physical
-        // Examination" instead of "Movement Disorder Physical Examination").
-        GAIT(1), UPPER_EXTREMITY(2), RUNNING(3), RESEARCH(4), MOVEMENT_DISORDER(11);
-
-        private final Integer id;
-
-        VisitKind(Integer id) {
-            this.id = id;
-        }
-
-        public static VisitKind fromId(Integer id) {
-            if (id == null) {
-                return GAIT;
-            }
-            for (VisitKind kind : values()) {
-                if (id.equals(kind.id)) {
-                    return kind;
-                }
-            }
-            return GAIT;
-        }
-    }
-
-    public record Option(String key, String label, boolean enabled) {}
-
-    private final VisitRepository visits;
-    private final InterpretationRepository data;
-    private final VisitImageService images;
-
-    public InterpretationService(VisitRepository visits, InterpretationRepository data,
-            VisitImageService images) {
-        this.visits = visits;
-        this.data = data;
-        this.images = images;
-    }
-
-    public List<Option> options(int patientId, int visitId) {
-        var visit = requireVisit(patientId, visitId);
-        VisitKind kind = VisitKind.fromId(visit.getVisitTypeId());
-        List<Option> options = new ArrayList<>();
-        options.add(new Option("video", "Video Assessment", true));
-        options.add(new Option("physical-exam", switch (kind) {
-            case RUNNING -> "Running Physical Examination";
-            case UPPER_EXTREMITY -> "UE Physical Examination";
-            case MOVEMENT_DISORDER -> "Movement Disorder Physical Examination";
-            default -> "Gait Physical Examination";
-        }, true));
-        options.add(new Option("kinematics", "Kinematics", hasKinematics(visitId, kind)));
-        if (kind != VisitKind.UPPER_EXTREMITY) {
-            // Legacy kinetics is file-based and applies only to gait, running and research visits.
-            boolean kineticsType = kind == VisitKind.GAIT || kind == VisitKind.RUNNING
-                    || kind == VisitKind.RESEARCH;
-            options.add(new Option("kinetics", "Kinetics", kineticsType
-                    && hasFirstConditionImage(patientId, visitId, "GroundReactionForces")));
-            if (kind != VisitKind.RUNNING) {
-                options.add(new Option("foot-model", "Foot Model",
-                        data.hasMeasurements(visitId, Measurements.FOOT_MODEL)));
-                options.add(new Option("emg", "EMG Assessment",
-                        hasFirstConditionImage(patientId, visitId, "EmgWaveforms")));
-            }
-            options.add(new Option("pedobarograph", "Pedobarograph",
-                    data.hasMeasurements(visitId, Measurements.FOOT_PRESSURE)));
-            if (kind != VisitKind.RUNNING) {
-                options.add(new Option("metabolic", "Metabolic (O2) Assessment",
-                        data.hasMeasurements(visitId, Measurements.METABOLIC)));
-                options.add(new Option("step-watch", "Step Watch",
-                        !images.findInterpretationImages(patientId, visitId, "StepWatch").isEmpty()));
-            }
-        }
-        options.add(new Option("photographs", "Photographs", true));
-        options.add(new Option("assessment", "Assessment Form", true));
-        options.add(new Option("recommendations", "Recommendations", true));
-        options.add(new Option("signatures", "Signatures", true));
-        return options;
-    }
-
-    private VisitRepository.InterpretationVisit requireVisit(int patientId, int visitId) {
-        return visits.findInterpretationVisitByIdAndPatientId(visitId, patientId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-    }
-
-    private boolean hasKinematics(int visitId, VisitKind kind) {
-        if (kind == VisitKind.UPPER_EXTREMITY) {
-            return data.hasMeasurements(visitId, Measurements.UPPER_EXTREMITY);
-        }
-        return data.hasMeasurements(visitId, Measurements.GAIT)
-                || data.hasMeasurements(visitId, Measurements.BALANCE);
-    }
-
-    private boolean hasFirstConditionImage(int patientId, int visitId, String name) {
-        return data.hasFirstCondition(visitId)
-                && !images.findInterpretationImages(patientId, visitId, name).isEmpty();
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-server:
-  port: 8080
-  servlet:
-    session:
-      timeout: ${SESSION_TIMEOUT:30m}
-      cookie:
-        http-only: true
-        secure: ${SESSION_COOKIE_SECURE:true}
-        same-site: lax
-
-spring:
-  application:
-    name: gaitlab
-
-  datasource:
-    url: jdbc:postgresql://localhost:5432/gaittest_local
-    username: postgres
-    password: Hemanth@1008
-
-  jpa:
-    hibernate:
-      ddl-auto: none
-    open-in-view: false
-    properties:
-      hibernate:
-        format_sql: true
-
-logging:
-  level:
-    org.hibernate.SQL: debug
-
-gaitlab:
-  videos:
-    root-path: ${GAITLAB_VIDEO_ROOT:./dev-data/PngFiles}
-
-
-
+These findings are based on a review of the existing application's implementation. Feedback from the clinical team will help confirm the intended behavior and ensure that the new application meets the team's clinical requirements.
